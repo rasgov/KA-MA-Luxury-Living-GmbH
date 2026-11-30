@@ -1735,7 +1735,15 @@
     submit.disabled = true; submit.textContent = 'Wird gesendet …';
     try {
       if (location.protocol === 'file:') throw new Error('local');
-      const res = await fetch('/', { method:'POST', headers:{ 'Content-Type':'application/x-www-form-urlencoded' }, body:new URLSearchParams(fd).toString() });
+      const isNetlify = /netlify\.app$/.test(location.hostname) || document.documentElement.dataset.host === 'netlify';
+      let res;
+      if (isNetlify) {
+        res = await fetch('/', { method:'POST', headers:{ 'Content-Type':'application/x-www-form-urlencoded' }, body:new URLSearchParams(fd).toString() });
+      } else {
+        const payload = Object.fromEntries(fd.entries()); delete payload['form-name']; delete payload.website;
+        payload._subject = 'Website-Anfrage: ' + (fd.get('leistung')||'Projekt'); payload._template = 'table'; payload._captcha = 'false';
+        res = await fetch('https://formsubmit.co/ajax/' + form.dataset.mailto, { method:'POST', headers:{ 'Content-Type':'application/json', 'Accept':'application/json' }, body:JSON.stringify(payload) });
+      }
       if (!res.ok) throw new Error('send');
       success(); form.reset();
     } catch (ex) {
